@@ -39,7 +39,7 @@ namespace VisualME7Logger.Dashboard
         List<GaugeState> states = new List<GaugeState>();
         readonly List<RectangleF> tiles = new List<RectangleF>();
         readonly Dictionary<(int, bool), Font> fonts = new Dictionary<(int, bool), Font>();
-        bool newDanger;
+        bool beepDue;
         readonly ContextMenuStrip menu = new ContextMenuStrip();
         string statusText = string.Empty;
         bool stale = true;
@@ -51,6 +51,10 @@ namespace VisualME7Logger.Dashboard
         /// <summary>Variables offered in the gauge editor.</summary>
         [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public Func<IEnumerable<DashboardVariable>> VariableSource { get; set; }
+
+        /// <summary>Cylinders of the default layout.</summary>
+        [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public int Cylinders { get; set; } = DashboardLayout.MaxCylinders;
 
         /// <summary>Line color of a variable that is on the graph, or null. The gauge uses the same color.</summary>
         [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
@@ -97,17 +101,16 @@ namespace VisualME7Logger.Dashboard
         {
             foreach (GaugeState s in this.states)
             {
-                bool wasDanger = s.Alarm == AlarmLevel.Danger;
                 s.Update(line);
-                this.newDanger |= !wasDanger && s.Alarm == AlarmLevel.Danger;
+                this.beepDue |= s.Beep;
             }
         }
 
         /// <summary>True once after a gauge turned red.</summary>
-        public bool TakeNewDanger()
+        public bool TakeBeep()
         {
-            bool result = this.newDanger;
-            this.newDanger = false;
+            bool result = this.beepDue;
+            this.beepDue = false;
             return result;
         }
 
@@ -241,7 +244,7 @@ namespace VisualME7Logger.Dashboard
                 MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2))
             {
                 this.layout.Gauges.Clear();
-                this.layout.Gauges.AddRange(DashboardLayout.CreateDefault(AvailableVariables()).Gauges);
+                this.layout.Gauges.AddRange(DashboardLayout.CreateDefault(AvailableVariables(), this.Cylinders).Gauges);
                 Edited();
             }
         }

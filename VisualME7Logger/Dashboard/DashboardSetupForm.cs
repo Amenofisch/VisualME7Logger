@@ -12,7 +12,7 @@ namespace VisualME7Logger.Dashboard
 
         readonly DashboardView view = new DashboardView();
 
-        public DashboardSetupForm(DashboardLayout layout, Func<IEnumerable<DashboardVariable>> variables, Func<string, Color?> graphColor)
+        public DashboardSetupForm(DashboardLayout layout, Func<IEnumerable<DashboardVariable>> variables, Func<string, Color?> graphColor, int cylinders)
         {
             this.Text = "Dashboard setup - right-click to add or change gauges";
             this.ClientSize = new Size(1100, 680);
@@ -22,6 +22,7 @@ namespace VisualME7Logger.Dashboard
             this.view.Dock = DockStyle.Fill;
             this.view.VariableSource = variables;
             this.view.GraphColor = graphColor;
+            this.view.Cylinders = cylinders;
             this.view.EmptyText = string.Empty;
             this.view.GaugeLayout = layout;
             this.view.SetStatus("SETUP - values appear while logging", true);

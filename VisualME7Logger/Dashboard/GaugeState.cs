@@ -20,6 +20,9 @@ namespace VisualME7Logger.Dashboard
         /// <summary>An alarm stays visible this long after the value is back in range.</summary>
         public const decimal HoldSeconds = 2m;
 
+        /// <summary>No second beep until the gauge was not red for this long.</summary>
+        public const decimal BeepPauseSeconds = 5m;
+
         public DashboardGauge Gauge { get; private set; }
         public bool HasValue { get; private set; }
         public decimal Value { get; private set; }
@@ -31,6 +34,10 @@ namespace VisualME7Logger.Dashboard
         /// <summary>Why a configured alarm cannot be checked, or null.</summary>
         public string AlarmProblem { get; private set; }
 
+        /// <summary>True for the log line that calls for a beep.</summary>
+        public bool Beep { get; private set; }
+
+        decimal? lastRed;
         decimal? warnSince;
         decimal? dangerSince;
         decimal warnUntil = decimal.MinValue;
@@ -50,6 +57,7 @@ namespace VisualME7Logger.Dashboard
 
         public void Update(LogLine line)
         {
+            this.Beep = false;
             Variable v = line.GetVariableByName(Gauge.Variable);
             if (v == null)
             {
@@ -62,7 +70,7 @@ namespace VisualME7Logger.Dashboard
             if (now < lastTime)
             {
                 // Playback jumped back or a new log started.
-                warnSince = dangerSince = null;
+                warnSince = dangerSince = lastRed = null;
                 warnUntil = dangerUntil = decimal.MinValue;
             }
             lastTime = now;
@@ -107,6 +115,11 @@ namespace VisualME7Logger.Dashboard
             Track(danger, now, ref dangerSince, ref dangerUntil);
             this.Alarm = now <= dangerUntil ? AlarmLevel.Danger :
                 now <= warnUntil ? AlarmLevel.Warning : AlarmLevel.None;
+            if (this.Alarm == AlarmLevel.Danger)
+            {
+                this.Beep = lastRed == null || now - lastRed.Value > BeepPauseSeconds;
+                lastRed = now;
+            }
         }
 
         void Track(bool active, decimal now, ref decimal? since, ref decimal until)

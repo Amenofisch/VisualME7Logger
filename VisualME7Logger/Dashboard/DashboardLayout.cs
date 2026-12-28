@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 
 namespace VisualME7Logger.Dashboard
@@ -163,6 +164,8 @@ namespace VisualME7Logger.Dashboard
 
     public class DashboardLayout
     {
+        public const int MaxCylinders = 8;
+
         public List<DashboardGauge> Gauges = new List<DashboardGauge>();
 
         public DashboardLayout Clone()
@@ -194,27 +197,39 @@ namespace VisualME7Logger.Dashboard
         }
 
         /// <summary>
-        /// Starting layout from whatever is available. The ranges only scale the
+        /// Base layout for any ME7 car, from whatever is available: each gauge takes the
+        /// first name that exists and is left out if none does. The ranges only scale the
         /// dials. No alarm limits are set, because they depend on the car.
         /// </summary>
-        public static DashboardLayout CreateDefault(IEnumerable<DashboardVariable> available)
+        /// <param name="cylinders">An .ecu file can list 8 cylinders for a 4 cylinder engine.</param>
+        public static DashboardLayout CreateDefault(IEnumerable<DashboardVariable> available, int cylinders = MaxCylinders)
         {
             List<DashboardVariable> vars = available.ToList();
             DashboardLayout layout = new DashboardLayout();
             Add(layout, vars, "RPM", GaugeKind.Round, 2, 0, 8000, null, "nmot_w", "nmot");
-            Add(layout, vars, "Boost", GaugeKind.Round, 2, 0, 3000, new[] { "plsol_w", "plsol" }, "pvdkds_w", "pvdks_w", "pvdkds");
-            Add(layout, vars, "Lambda", GaugeKind.Digital, 2, 0.6m, 1.4m, new[] { "lamsbg_w" }, "lamsoni_w");
-            Add(layout, vars, "Load", GaugeKind.Bar, 1, 0, 200, null, "rl_w", "rl");
-            Add(layout, vars, "EGT", GaugeKind.Bar, 1, 0, 1100, null, "tabgbts_w", "tabgm_w", "tabgm");
-            for (int i = 0; i < 8; ++i)
+            Add(layout, vars, "Boost", GaugeKind.Round, 2, 0, 3000, new[] { "plsol_w", "plsol" }, "pvdkds_w", "pvdks_w", "pvdkds", "pvdks");
+            if (First(vars, new[] { "pvdkds_w", "pvdks_w", "pvdkds", "pvdks" }) == null)
             {
-                Add(layout, vars, "Knock wkr_" + i, GaugeKind.Digital, 1, -15, 0, null, "wkr_" + i);
+                Add(layout, vars, "Manifold", GaugeKind.Round, 2, 0, 3000, new[] { "pssol_w" }, "ps_w");
+            }
+            Add(layout, vars, "Lambda", GaugeKind.Digital, 2, 0.6m, 1.4m, new[] { "lamsbg_w" }, "lamsoni_w");
+            if (First(vars, new[] { "lamsoni_w" }) == null)
+            {
+                // Narrowband cars have no measured value to show.
+                Add(layout, vars, "Lambda target", GaugeKind.Digital, 2, 0.6m, 1.4m, null, "lamsbg_w");
+            }
+            Add(layout, vars, "Load", GaugeKind.Bar, 1, 0, 200, null, "rl_w", "rl");
+            Add(layout, vars, "EGT", GaugeKind.Bar, 1, 0, 1100, null, "tabgbts_w", "tats_w", "tabgm_w", "tabgm");
+            string knock = First(vars, new[] { "wkr_0" }) != null ? "wkr_" : "dwkrz_";
+            for (int i = 0; i < Math.Min(cylinders, MaxCylinders); ++i)
+            {
+                Add(layout, vars, "Knock " + knock + i, GaugeKind.Digital, 1, -15, 0, null, knock + i);
             }
             Add(layout, vars, "Ignition", GaugeKind.Digital, 1, -30, 50, null, "zwout", "zwist");
             Add(layout, vars, "Injection", GaugeKind.Digital, 1, 0, 25, null, "te_w", "ti_b1");
             Add(layout, vars, "Wastegate", GaugeKind.Digital, 1, 0, 100, null, "ldtvm");
-            Add(layout, vars, "Intake air", GaugeKind.Digital, 1, -20, 100, null, "tans");
-            Add(layout, vars, "Coolant", GaugeKind.Digital, 1, 0, 130, null, "tmot");
+            Add(layout, vars, "Intake air", GaugeKind.Digital, 1, -20, 100, null, "tans", "tanslin");
+            Add(layout, vars, "Coolant", GaugeKind.Digital, 1, 0, 130, null, "tmot", "tmotlin");
             Add(layout, vars, "Battery", GaugeKind.Digital, 1, 8, 16, null, "wub", "ub");
 
             if (layout.Gauges.Count == 0)
@@ -225,6 +240,13 @@ namespace VisualME7Logger.Dashboard
                 }
             }
             return layout;
+        }
+
+        /// <summary>Cylinder count from an engine name such as "1.8L R4/5VT", or the maximum if it is not stated.</summary>
+        public static int CylindersOf(string engineId)
+        {
+            Match m = Regex.Match(engineId ?? string.Empty, @"\b[RVWI](\d{1,2})\b", RegexOptions.IgnoreCase);
+            return m.Success && int.Parse(m.Groups[1].Value) > 0 ? int.Parse(m.Groups[1].Value) : MaxCylinders;
         }
 
         static void Add(DashboardLayout layout, List<DashboardVariable> vars, string title, GaugeKind kind,

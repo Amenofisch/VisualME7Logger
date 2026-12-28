@@ -212,7 +212,7 @@ namespace VisualME7Logger
                 text += string.Format(System.Globalization.CultureInfo.InvariantCulture, "   |   {0:0.0} s   |   {1:0} samples/s", this.lastLine.TimeStamp, this.recentLines.Count / 2.0);
             }
             // One beep when a gauge turns red, also while the graph is shown.
-            if (this.dashboard.TakeNewDanger() && this.DisplayOptions.DashboardBeep)
+            if (this.dashboard.TakeBeep() && this.DisplayOptions.DashboardBeep)
             {
                 this.beep.Play();
             }

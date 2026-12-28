@@ -82,10 +82,12 @@ namespace VisualME7Logger
                 .Select(m => new Dashboard.DashboardVariable(m.Name, m.Alias, m.Unit))
                 .Concat(options.Expressions.Select(x => new Dashboard.DashboardVariable(x.Name, x.Name, x.Unit)))
                 .ToList();
+            int cylinders = Dashboard.DashboardLayout.CylindersOf(
+                this.CurrentProfile.ECUFile == null ? null : this.CurrentProfile.ECUFile.IdentificationInfo.EngineId);
             Dashboard.DashboardLayout layout = options.Dashboard != null ?
-                options.Dashboard.Clone() : Dashboard.DashboardLayout.CreateDefault(variables);
+                options.Dashboard.Clone() : Dashboard.DashboardLayout.CreateDefault(variables, cylinders);
 
-            using (Dashboard.DashboardSetupForm form = new Dashboard.DashboardSetupForm(layout, () => variables, options.GetGraphColor))
+            using (Dashboard.DashboardSetupForm form = new Dashboard.DashboardSetupForm(layout, () => variables, options.GetGraphColor, cylinders))
             {
                 if (form.ShowDialog(this) != DialogResult.OK)
                 {
@@ -1142,7 +1144,7 @@ namespace VisualME7Logger
         /// <summary>null until the user edits it. The default then follows the logged variables.</summary>
         public Dashboard.DashboardLayout Dashboard;
         public bool ShowDashboard;
-        public bool DashboardBeep = true;
+        public bool DashboardBeep;
 
         public Color? GetGraphColor(string variable)
         {
@@ -1160,7 +1162,7 @@ namespace VisualME7Logger
             retval.Add(new XAttribute("GraphHRes", this.GraphHRes));
             retval.Add(new XAttribute("DisplayOrder", this.DisplayOrder.ToString()));
             retval.Add(new XAttribute("ShowDashboard", this.ShowDashboard));
-            retval.Add(new XAttribute("DashboardBeep", this.DashboardBeep));
+            retval.Add(new XAttribute("BeepOnDanger", this.DashboardBeep));
             if (this.Dashboard != null)
             {
                 retval.Add(this.Dashboard.Write());
@@ -1204,7 +1206,7 @@ namespace VisualME7Logger
                     case "ShowDashboard":
                         this.ShowDashboard = bool.Parse(att.Value);
                         break;
-                    case "DashboardBeep":
+                    case "BeepOnDanger":
                         this.DashboardBeep = bool.Parse(att.Value);
                         break;
                 }

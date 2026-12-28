@@ -4,12 +4,12 @@ using System.Media;
 
 namespace VisualME7Logger.Dashboard
 {
-    /// <summary>One short beep. Windows plays it in the background, so Play returns at once.</summary>
+    /// <summary>One short, soft beep. Windows plays it in the background, so Play returns at once.</summary>
     public sealed class Beep : IDisposable
     {
         const int Rate = 22050;
-        const int Hertz = 2400;
-        const int Milliseconds = 120;
+        const int Hertz = 1200;
+        const int Milliseconds = 70;
 
         readonly SoundPlayer player = new SoundPlayer(new MemoryStream(CreateWave()));
 
@@ -51,8 +51,8 @@ namespace VisualME7Logger.Dashboard
             for (int i = 0; i < count; ++i)
             {
                 // The short ramp avoids clicks.
-                double ramp = Math.Min(1, Math.Min(i, count - 1 - i) / 60.0);
-                w.Write((short)(Math.Sin(2 * Math.PI * Hertz * i / Rate) * ramp * 32000));
+                double ramp = Math.Min(1, Math.Min(i, count - 1 - i) / 300.0);
+                w.Write((short)(Math.Sin(2 * Math.PI * Hertz * i / Rate) * ramp * 9000));
             }
             return file.ToArray();
         }

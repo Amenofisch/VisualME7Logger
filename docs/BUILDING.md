@@ -45,7 +45,7 @@ build.bat installer
 - Output dirs are `VisualME7Logger/bin/Debug` and `VisualME7Logger/bin/Release`. The solution also builds `VisualME7Logger.Output` and `LDRPIDTool`.
 - The MSI is framework-dependent and installs both apps to `%ProgramFiles%\VisualME7Logger`. It does not bundle me7-logger.
 - Dependabot opens weekly grouped NuGet and GitHub Actions update pull requests.
-- GitHub Actions runs `build.bat` on Windows for pushes and pull requests. Pull requests and default-branch pushes also build the MSI.
+- GitHub Actions runs `build.bat` on Windows for pushes and pull requests. They also build the MSI, except for tags.
 - Version comes from `git describe --tags --abbrev=4 --always --dirty`. File and assembly versions use the numeric tag; the window title shows the full describe string.
 
 ## Releases
