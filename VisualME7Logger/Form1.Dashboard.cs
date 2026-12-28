@@ -20,10 +20,8 @@ namespace VisualME7Logger
         DashboardView dashboard;
         ToolStripMenuItem viewMenuItem;
         ToolStripMenuItem fullScreenMenuItem;
-        ToolStripMenuItem soundMenuItem;
-        readonly AlarmSoundTimer soundTimer = new AlarmSoundTimer();
-        // Not saved, so a forgotten mute does not silence the next run.
-        bool muted;
+        ToolStripMenuItem beepMenuItem;
+        readonly Beep beep = new Beep();
         readonly Timer dashboardTimer = new Timer();
         readonly Queue<DateTime> recentLines = new Queue<DateTime>();
         LogLine lastLine;
@@ -50,15 +48,15 @@ namespace VisualME7Logger
             this.menuStrip1.Items.Add(this.viewMenuItem);
             this.menuStrip1.Items.Add(this.fullScreenMenuItem);
 
-            this.soundMenuItem = new ToolStripMenuItem();
-            this.soundMenuItem.Click += delegate { SetMuted(!this.muted); };
-            this.menuStrip1.Items.Add(this.soundMenuItem);
-            SetMuted(false);
+            this.beepMenuItem = new ToolStripMenuItem();
+            this.beepMenuItem.Click += delegate { SetBeep(!this.DisplayOptions.DashboardBeep); };
+            this.menuStrip1.Items.Add(this.beepMenuItem);
+            SetBeep(this.DisplayOptions.DashboardBeep);
 
             this.dashboardTimer.Interval = 250;
             this.dashboardTimer.Tick += delegate { UpdateDashboardStatus(); };
             this.dashboardTimer.Start();
-            this.FormClosed += delegate { this.dashboardTimer.Dispose(); };
+            this.FormClosed += delegate { this.dashboardTimer.Dispose(); this.beep.Dispose(); };
 
             ShowDashboard(this.DisplayOptions.ShowDashboard);
         }
@@ -90,11 +88,10 @@ namespace VisualME7Logger
             }
         }
 
-        void SetMuted(bool mute)
+        void SetBeep(bool on)
         {
-            this.muted = mute;
-            this.soundMenuItem.Text = mute ? "Sound is OFF (F3)" : "Mute Sound (F3)";
-            UpdateDashboardStatus();
+            this.DisplayOptions.DashboardBeep = on;
+            this.beepMenuItem.Text = on ? "Beep is on (F3)" : "Beep is off (F3)";
         }
 
         void SetFullScreen(bool on)
@@ -131,7 +128,7 @@ namespace VisualME7Logger
             }
             if (keyData == Keys.F3)
             {
-                SetMuted(!this.muted);
+                SetBeep(!this.DisplayOptions.DashboardBeep);
                 return true;
             }
             if (keyData == Keys.F11)
@@ -214,13 +211,11 @@ namespace VisualME7Logger
             {
                 text += string.Format(System.Globalization.CultureInfo.InvariantCulture, "   |   {0:0.0} s   |   {1:0} samples/s", this.lastLine.TimeStamp, this.recentLines.Count / 2.0);
             }
-            if (this.muted)
+            // One beep when a gauge turns red, also while the graph is shown.
+            if (this.dashboard.TakeNewDanger() && this.DisplayOptions.DashboardBeep)
             {
-                text += "   |   SOUND OFF";
+                this.beep.Play();
             }
-            // Also while the graph is shown. No sound for values that are no longer current.
-            AlarmLevel tone = this.soundTimer.Next(stale || this.muted ? AlarmLevel.None : this.dashboard.AudibleAlarm(), Environment.TickCount64);
-            this.dashboard.PlaySound(tone);
             this.dashboard.SetStatus(text + (this.fullScreen ? "   |   F2 graph, Esc window" : string.Empty), stale);
         }
     }

@@ -39,7 +39,7 @@ namespace VisualME7Logger.Dashboard
         List<GaugeState> states = new List<GaugeState>();
         readonly List<RectangleF> tiles = new List<RectangleF>();
         readonly Dictionary<(int, bool), Font> fonts = new Dictionary<(int, bool), Font>();
-        readonly AlarmSound sound = new AlarmSound();
+        bool newDanger;
         readonly ContextMenuStrip menu = new ContextMenuStrip();
         string statusText = string.Empty;
         bool stale = true;
@@ -97,29 +97,18 @@ namespace VisualME7Logger.Dashboard
         {
             foreach (GaugeState s in this.states)
             {
+                bool wasDanger = s.Alarm == AlarmLevel.Danger;
                 s.Update(line);
+                this.newDanger |= !wasDanger && s.Alarm == AlarmLevel.Danger;
             }
         }
 
-        /// <summary>Highest alarm of the gauges that have their sound switched on for it.</summary>
-        public AlarmLevel AudibleAlarm()
+        /// <summary>True once after a gauge turned red.</summary>
+        public bool TakeNewDanger()
         {
-            AlarmLevel level = AlarmLevel.None;
-            foreach (GaugeState s in this.states)
-            {
-                bool audible = s.Alarm == AlarmLevel.Danger && s.Gauge.Sound != SoundMode.Off ||
-                    s.Alarm == AlarmLevel.Warning && s.Gauge.Sound == SoundMode.WarningAndDanger;
-                if (audible && s.Alarm > level)
-                {
-                    level = s.Alarm;
-                }
-            }
-            return level;
-        }
-
-        public void PlaySound(AlarmLevel level)
-        {
-            this.sound.Play(level);
+            bool result = this.newDanger;
+            this.newDanger = false;
+            return result;
         }
 
         public void ClearValues()
@@ -184,8 +173,6 @@ namespace VisualME7Logger.Dashboard
                 this.menu.Items.Add(new ToolStripSeparator());
             }
             AddItem("Add gauge...", delegate { AddGauge(); });
-            AddItem("Test danger sound", delegate { PlaySound(AlarmLevel.Danger); });
-            AddItem("Test warning sound", delegate { PlaySound(AlarmLevel.Warning); });
             AddItem("Reset min/max", delegate { foreach (GaugeState s in this.states) s.ResetMinMax(); this.Invalidate(); });
             this.menu.Items.Add(new ToolStripSeparator());
             AddItem("Load layout...", delegate { LoadLayoutFile(); });
@@ -698,7 +685,6 @@ namespace VisualME7Logger.Dashboard
             {
                 ClearFonts();
                 this.menu.Dispose();
-                this.sound.Dispose();
             }
             base.Dispose(disposing);
         }

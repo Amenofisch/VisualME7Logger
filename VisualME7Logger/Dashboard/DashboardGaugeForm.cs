@@ -13,7 +13,7 @@ namespace VisualME7Logger.Dashboard
         readonly DashboardGauge gauge;
         readonly List<DashboardVariable> variables;
         readonly TableLayoutPanel table = new TableLayoutPanel();
-        readonly ComboBox variable, target, gate, kind, sound;
+        readonly ComboBox variable, target, gate, kind;
         readonly TextBox title, min, max, gateMin;
         readonly NumericUpDown width, height, decimals, delay;
         readonly TextBox warnHigh, dangerHigh, warnLow, dangerLow, warnAbove, dangerAbove, warnBelow, dangerBelow;
@@ -58,10 +58,6 @@ namespace VisualME7Logger.Dashboard
             this.gateMin = Box(gauge.GateMin);
             this.delay = Number(0, 10000, gauge.DelayMs);
             this.delay.Increment = 50;
-            this.sound = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
-            // Same order as SoundMode.
-            this.sound.Items.AddRange(new object[] { "Off", "Danger only", "Warning and danger" });
-            this.sound.SelectedIndex = (int)gauge.Sound;
 
             Row("Variable", this.variable, null);
             Row("Title", this.title, null);
@@ -77,7 +73,6 @@ namespace VisualME7Logger.Dashboard
             Row("Below target by", this.warnBelow, this.dangerBelow);
             Row("Alarms only while ... is at least", this.gate, this.gateMin);
             Row("Alarm delay (ms)", this.delay, null);
-            Row("Alarm sound", this.sound, null);
 
             Button ok = new Button { Text = "OK", AutoSize = true };
             Button cancel = new Button { Text = "Cancel", AutoSize = true, DialogResult = DialogResult.Cancel };
@@ -201,7 +196,6 @@ namespace VisualME7Logger.Dashboard
             gauge.TargetVariable = NameOf(this.target);
             gauge.GateVariable = NameOf(this.gate);
             gauge.DelayMs = (int)this.delay.Value;
-            gauge.Sound = (SoundMode)this.sound.SelectedIndex;
             gauge.Min = values[0].Value;
             gauge.Max = values[1].Value;
             gauge.GateMin = values[2] ?? 0;

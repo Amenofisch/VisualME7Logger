@@ -1142,6 +1142,7 @@ namespace VisualME7Logger
         /// <summary>null until the user edits it. The default then follows the logged variables.</summary>
         public Dashboard.DashboardLayout Dashboard;
         public bool ShowDashboard;
+        public bool DashboardBeep = true;
 
         public Color? GetGraphColor(string variable)
         {
@@ -1159,6 +1160,7 @@ namespace VisualME7Logger
             retval.Add(new XAttribute("GraphHRes", this.GraphHRes));
             retval.Add(new XAttribute("DisplayOrder", this.DisplayOrder.ToString()));
             retval.Add(new XAttribute("ShowDashboard", this.ShowDashboard));
+            retval.Add(new XAttribute("DashboardBeep", this.DashboardBeep));
             if (this.Dashboard != null)
             {
                 retval.Add(this.Dashboard.Write());
@@ -1202,6 +1204,9 @@ namespace VisualME7Logger
                     case "ShowDashboard":
                         this.ShowDashboard = bool.Parse(att.Value);
                         break;
+                    case "DashboardBeep":
+                        this.DashboardBeep = bool.Parse(att.Value);
+                        break;
                 }
             }
 
@@ -1230,6 +1235,7 @@ namespace VisualME7Logger
             clone.GraphHRes = this.GraphHRes;
             clone.DisplayOrder = this.DisplayOrder;
             clone.ShowDashboard = this.ShowDashboard;
+            clone.DashboardBeep = this.DashboardBeep;
             clone.Dashboard = this.Dashboard == null ? null : this.Dashboard.Clone();
 
             clone.Expressions = new List<Session.ExpressionVariable>();

@@ -34,7 +34,7 @@ Press **F2** in the log window to switch between graph and dashboard. Logging an
 - Right-click to add, edit, move, resize or remove a gauge. Types: digital, round, bar, indicator.
 - **Dashboard...** in the main window edits the same layout without a running log. It offers every variable of the loaded `.ecu` file and can select the ones you use for logging.
 - Limits per gauge: fixed values, or distance from a target variable such as desired lambda. Optional: check them only while another variable is above a value, and only after a delay. The tile turns amber or red and stays that way for two seconds after the value is back in range.
-- Alarm sound per gauge: off, danger only (default), or warning and danger. The danger tone repeats while the alarm lasts, also in the graph view. **F3** mutes all sounds until the log window is closed. Right-click to test the tones.
+- One short beep when a gauge turns red, also in the graph view. **F3** switches it on and off.
 - No limits are set by default. They depend on the car.
 - Values turn grey with **NO DATA** when no new samples arrive.
 - The layout is stored in the profile. **Save layout as...** writes it to a file for another profile or computer.
