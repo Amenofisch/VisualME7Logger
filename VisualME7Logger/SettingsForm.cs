@@ -51,6 +51,10 @@ namespace VisualME7Logger
             ToolStripMenuItem setLoggerFolder = new ToolStripMenuItem("Set Logger Folder...");
             setLoggerFolder.Click += setLoggerFolderToolStripMenuItem_Click;
             this.fileToolStripMenuItem.DropDownItems.Insert(0, setLoggerFolder);
+
+            ToolStripMenuItem dashboardSetup = new ToolStripMenuItem("&Dashboard...");
+            dashboardSetup.Click += dashboardSetupToolStripMenuItem_Click;
+            this.menuStrip1.Items.Insert(this.menuStrip1.Items.IndexOf(this.optionsToolStripMenuItem) + 1, dashboardSetup);
             this.FormClosing += SettingsForm_FormClosing;
         }
 
@@ -62,6 +66,45 @@ namespace VisualME7Logger
         void setLoggerFolderToolStripMenuItem_Click(object sender, EventArgs e)
         {
             EnsureLoggerHome(true);
+        }
+
+        void dashboardSetupToolStripMenuItem_Click(object sender, EventArgs e)
+        {
+            DisplayOptions options = this.CurrentProfile.DisplayOptions;
+            List<Measurement> measurements = this.CurrentProfile.ECUFile == null ?
+                new List<Measurement>() : this.CurrentProfile.ECUFile.Measurements.Values.ToList();
+            if (measurements.Count == 0 && options.Dashboard == null)
+            {
+                MessageBox.Show(this, "Load an ECU file first. It supplies the variables for the gauges.", "Dashboard");
+                return;
+            }
+            List<Dashboard.DashboardVariable> variables = measurements
+                .Select(m => new Dashboard.DashboardVariable(m.Name, m.Alias, m.Unit))
+                .Concat(options.Expressions.Select(x => new Dashboard.DashboardVariable(x.Name, x.Name, x.Unit)))
+                .ToList();
+            Dashboard.DashboardLayout layout = options.Dashboard != null ?
+                options.Dashboard.Clone() : Dashboard.DashboardLayout.CreateDefault(variables);
+
+            using (Dashboard.DashboardSetupForm form = new Dashboard.DashboardSetupForm(layout, () => variables))
+            {
+                if (form.ShowDialog(this) != DialogResult.OK)
+                {
+                    return;
+                }
+                options.Dashboard = form.Result;
+            }
+            this.SaveSettings();
+
+            List<Measurement> toLog = measurements.Where(m => !m.Selected &&
+                options.Dashboard.RequiredVariables().Contains(m.Name, StringComparer.OrdinalIgnoreCase)).ToList();
+            if (toLog.Count > 0 && DialogResult.Yes == MessageBox.Show(this,
+                string.Format("{0} dashboard variables are not selected for logging:\r\n\r\n{1}\r\n\r\nSelect them now? More variables can lower the sample rate.",
+                    toLog.Count, string.Join(", ", toLog.Select(m => m.Name))),
+                "Dashboard", MessageBoxButtons.YesNo, MessageBoxIcon.Question))
+            {
+                toLog.ForEach(m => m.Selected = true);
+                this.ApplyFilter();
+            }
         }
 
         bool EnsureLoggerHome(bool forcePrompt)
@@ -1096,6 +1139,9 @@ namespace VisualME7Logger
         public List<GraphVariable> GraphVariables = new List<GraphVariable>();
         public List<Session.ExpressionVariable> Expressions = new List<Session.ExpressionVariable>();
         public DisplayOrders DisplayOrder = DisplayOrders.Default;
+        /// <summary>null until the user edits it. The default then follows the logged variables.</summary>
+        public Dashboard.DashboardLayout Dashboard;
+        public bool ShowDashboard;
 
         public XElement Write()
         {
@@ -1105,6 +1151,11 @@ namespace VisualME7Logger
             retval.Add(new XAttribute("GraphVRes", this.GraphVRes));
             retval.Add(new XAttribute("GraphHRes", this.GraphHRes));
             retval.Add(new XAttribute("DisplayOrder", this.DisplayOrder.ToString()));
+            retval.Add(new XAttribute("ShowDashboard", this.ShowDashboard));
+            if (this.Dashboard != null)
+            {
+                retval.Add(this.Dashboard.Write());
+            }
 
             XElement expressionsEle = new XElement("Expressions");
             foreach (var exp in Expressions)
@@ -1141,6 +1192,9 @@ namespace VisualME7Logger
                     case "DisplayOrder":
                         this.DisplayOrder = (DisplayOrders)Enum.Parse(typeof(DisplayOrders), att.Value);
                         break;
+                    case "ShowDashboard":
+                        this.ShowDashboard = bool.Parse(att.Value);
+                        break;
                 }
             }
 
@@ -1154,6 +1208,9 @@ namespace VisualME7Logger
                     case "GraphVariables":
                         this.ReadGraphVariables(child);
                         break;
+                    case "Dashboard":
+                        this.Dashboard = VisualME7Logger.Dashboard.DashboardLayout.Read(child);
+                        break;
                 }
             }
         }
@@ -1165,6 +1222,8 @@ namespace VisualME7Logger
             clone.GraphVRes = this.GraphVRes;
             clone.GraphHRes = this.GraphHRes;
             clone.DisplayOrder = this.DisplayOrder;
+            clone.ShowDashboard = this.ShowDashboard;
+            clone.Dashboard = this.Dashboard == null ? null : this.Dashboard.Clone();
 
             clone.Expressions = new List<Session.ExpressionVariable>();
             foreach (var ev in this.Expressions)

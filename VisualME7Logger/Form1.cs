@@ -60,6 +60,7 @@ namespace VisualME7Logger
 
             bool showSessionOutput = session.SessionType != ME7LoggerSession.SessionTypes.LogFile;
             this.sessionOutputToolStripMenuItem.Checked = showSessionOutput;
+            this.SetupDashboard();
             this.pnlSessionData.Visible = this.spSessionData.Visible = showSessionOutput;
 
             this.OpenSession();
@@ -295,6 +296,7 @@ namespace VisualME7Logger
             EndControlUpdate(this);
 
             this.BuildChart();
+            this.InitDashboard();
         }
 
         List<LogLine> refreshList = new List<LogLine>();
@@ -346,9 +348,13 @@ namespace VisualME7Logger
                 }
 
                 this.AddLineToGrid(line);
-                this.DisplayLine(line);
+                if (!this.dashboard.Visible)
+                {
+                    this.DisplayLine(line);
+                }
                 this.PlotLineOnChart(line);
             }
+            this.PushToDashboard(refreshList);
         }
 
         void AddLineToGrid(LogLine line)
@@ -510,6 +516,8 @@ namespace VisualME7Logger
                     s.BorderDashStyle = graphVariable.LineStyle;
                     s.Enabled = graphVariable.Active;
                     s.ToolTip = "so tool tips show up";
+                    // The points carry no X value. Without this they are all drawn at X = 0.
+                    s.IsXValueIndexed = true;
                     chart1.Series.Add(s);
 
                     for (int i = 0; i < this.DisplayOptions.GraphHRes; ++i)
