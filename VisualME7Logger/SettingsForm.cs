@@ -85,7 +85,7 @@ namespace VisualME7Logger
             Dashboard.DashboardLayout layout = options.Dashboard != null ?
                 options.Dashboard.Clone() : Dashboard.DashboardLayout.CreateDefault(variables);
 
-            using (Dashboard.DashboardSetupForm form = new Dashboard.DashboardSetupForm(layout, () => variables))
+            using (Dashboard.DashboardSetupForm form = new Dashboard.DashboardSetupForm(layout, () => variables, options.GetGraphColor))
             {
                 if (form.ShowDialog(this) != DialogResult.OK)
                 {
@@ -1142,6 +1142,13 @@ namespace VisualME7Logger
         /// <summary>null until the user edits it. The default then follows the logged variables.</summary>
         public Dashboard.DashboardLayout Dashboard;
         public bool ShowDashboard;
+
+        public Color? GetGraphColor(string variable)
+        {
+            GraphVariable gv = this.GraphVariables.FirstOrDefault(v => v.Active &&
+                string.Equals(v.Variable, variable, StringComparison.OrdinalIgnoreCase));
+            return gv == null ? (Color?)null : gv.LineColor;
+        }
 
         public XElement Write()
         {

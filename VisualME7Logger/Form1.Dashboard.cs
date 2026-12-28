@@ -20,6 +20,10 @@ namespace VisualME7Logger
         DashboardView dashboard;
         ToolStripMenuItem viewMenuItem;
         ToolStripMenuItem fullScreenMenuItem;
+        ToolStripMenuItem soundMenuItem;
+        readonly AlarmSoundTimer soundTimer = new AlarmSoundTimer();
+        // Not saved, so a forgotten mute does not silence the next run.
+        bool muted;
         readonly Timer dashboardTimer = new Timer();
         readonly Queue<DateTime> recentLines = new Queue<DateTime>();
         LogLine lastLine;
@@ -33,6 +37,7 @@ namespace VisualME7Logger
             this.dashboard.Dock = DockStyle.Fill;
             this.dashboard.Visible = false;
             this.dashboard.VariableSource = LoggedVariables;
+            this.dashboard.GraphColor = this.DisplayOptions.GetGraphColor;
             this.dashboard.LayoutEdited += delegate { this.DisplayOptions.Dashboard = this.dashboard.GaugeLayout; };
             this.Controls.Add(this.dashboard);
             // Index 0 is laid out last, so it fills what the menu and status bar leave.
@@ -44,6 +49,11 @@ namespace VisualME7Logger
             this.fullScreenMenuItem.Click += delegate { SetFullScreen(!this.fullScreen); };
             this.menuStrip1.Items.Add(this.viewMenuItem);
             this.menuStrip1.Items.Add(this.fullScreenMenuItem);
+
+            this.soundMenuItem = new ToolStripMenuItem();
+            this.soundMenuItem.Click += delegate { SetMuted(!this.muted); };
+            this.menuStrip1.Items.Add(this.soundMenuItem);
+            SetMuted(false);
 
             this.dashboardTimer.Interval = 250;
             this.dashboardTimer.Tick += delegate { UpdateDashboardStatus(); };
@@ -80,6 +90,13 @@ namespace VisualME7Logger
             }
         }
 
+        void SetMuted(bool mute)
+        {
+            this.muted = mute;
+            this.soundMenuItem.Text = mute ? "Sound is OFF (F3)" : "Mute Sound (F3)";
+            UpdateDashboardStatus();
+        }
+
         void SetFullScreen(bool on)
         {
             if (on == this.fullScreen)
@@ -110,6 +127,11 @@ namespace VisualME7Logger
             if (keyData == Keys.F2)
             {
                 ShowDashboard(!this.DisplayOptions.ShowDashboard);
+                return true;
+            }
+            if (keyData == Keys.F3)
+            {
+                SetMuted(!this.muted);
                 return true;
             }
             if (keyData == Keys.F11)
@@ -192,6 +214,13 @@ namespace VisualME7Logger
             {
                 text += string.Format(System.Globalization.CultureInfo.InvariantCulture, "   |   {0:0.0} s   |   {1:0} samples/s", this.lastLine.TimeStamp, this.recentLines.Count / 2.0);
             }
+            if (this.muted)
+            {
+                text += "   |   SOUND OFF";
+            }
+            // Also while the graph is shown. No sound for values that are no longer current.
+            AlarmLevel tone = this.soundTimer.Next(stale || this.muted ? AlarmLevel.None : this.dashboard.AudibleAlarm(), Environment.TickCount64);
+            this.dashboard.PlaySound(tone);
             this.dashboard.SetStatus(text + (this.fullScreen ? "   |   F2 graph, Esc window" : string.Empty), stale);
         }
     }

@@ -57,6 +57,7 @@ namespace VisualME7Logger.Dashboard
         public decimal GateMin = 0;
         /// <summary>The limit has to be exceeded for this long (log time) before the alarm shows.</summary>
         public int DelayMs = 0;
+        public SoundMode Sound = SoundMode.Danger;
 
         public bool HasTargetAlarm
         {
@@ -110,7 +111,8 @@ namespace VisualME7Logger.Dashboard
                 new XAttribute("Target", TargetVariable),
                 new XAttribute("Gate", GateVariable),
                 new XAttribute("GateMin", GateMin),
-                new XAttribute("DelayMs", DelayMs));
+                new XAttribute("DelayMs", DelayMs),
+                new XAttribute("Sound", Sound));
             AddLimit(e, "WarnHigh", WarnHigh);
             AddLimit(e, "DangerHigh", DangerHigh);
             AddLimit(e, "WarnLow", WarnLow);
@@ -139,6 +141,11 @@ namespace VisualME7Logger.Dashboard
             if (Enum.TryParse((string)e.Attribute("Kind"), out kind) && Enum.IsDefined(typeof(GaugeKind), kind))
             {
                 g.Kind = kind;
+            }
+            SoundMode sound;
+            if (Enum.TryParse((string)e.Attribute("Sound"), out sound) && Enum.IsDefined(typeof(SoundMode), sound))
+            {
+                g.Sound = sound;
             }
             g.Width = Math.Clamp((int?)e.Attribute("Width") ?? 1, 1, 4);
             g.Height = Math.Clamp((int?)e.Attribute("Height") ?? 1, 1, 4);

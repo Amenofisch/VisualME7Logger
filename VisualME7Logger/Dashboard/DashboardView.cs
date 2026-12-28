@@ -17,14 +17,16 @@ namespace VisualME7Logger.Dashboard
     /// </summary>
     public class DashboardView : Control
     {
-        static readonly Color Background = Color.Black;
-        static readonly Color TileColor = Color.FromArgb(22, 26, 31);
-        static readonly Color TrackColor = Color.FromArgb(62, 70, 80);
+        // Same look as the log window: control gray around sunken dark gray fields with white text.
+        static readonly Color Background = SystemColors.Control;
+        static readonly Color TileColor = Color.FromArgb(64, 64, 64);
+        static readonly Color TrackColor = Color.FromArgb(36, 36, 36);
         static readonly Color TextColor = Color.White;
-        static readonly Color MutedColor = Color.FromArgb(178, 188, 198);
-        static readonly Color StaleColor = Color.FromArgb(110, 118, 126);
-        static readonly Color NeedleColor = Color.FromArgb(77, 208, 255);
-        static readonly Color TargetColor = Color.FromArgb(120, 230, 120);
+        static readonly Color MutedColor = Color.White;
+        static readonly Color StaleColor = Color.FromArgb(150, 150, 150);
+        static readonly Color NeedleColor = Color.RoyalBlue;
+        static readonly Color TargetColor = Color.White;
+        static readonly Color LampColor = Color.LimeGreen;
         static readonly Color WarnColor = Color.FromArgb(255, 176, 0);
         static readonly Color DangerColor = Color.FromArgb(214, 0, 28);
 
@@ -33,12 +35,11 @@ namespace VisualME7Logger.Dashboard
             FormatFlags = StringFormatFlags.NoWrap | StringFormatFlags.NoClip | StringFormatFlags.MeasureTrailingSpaces
         };
 
-        const string FontName = "Segoe UI";
-
         DashboardLayout layout = new DashboardLayout();
         List<GaugeState> states = new List<GaugeState>();
         readonly List<RectangleF> tiles = new List<RectangleF>();
-        readonly Dictionary<int, Font> fonts = new Dictionary<int, Font>();
+        readonly Dictionary<(int, bool), Font> fonts = new Dictionary<(int, bool), Font>();
+        readonly AlarmSound sound = new AlarmSound();
         readonly ContextMenuStrip menu = new ContextMenuStrip();
         string statusText = string.Empty;
         bool stale = true;
@@ -50,6 +51,10 @@ namespace VisualME7Logger.Dashboard
         /// <summary>Variables offered in the gauge editor.</summary>
         [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public Func<IEnumerable<DashboardVariable>> VariableSource { get; set; }
+
+        /// <summary>Line color of a variable that is on the graph, or null. The gauge uses the same color.</summary>
+        [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public Func<string, Color?> GraphColor { get; set; }
 
         /// <summary>Shown in place of values that are not there yet.</summary>
         [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
@@ -94,6 +99,27 @@ namespace VisualME7Logger.Dashboard
             {
                 s.Update(line);
             }
+        }
+
+        /// <summary>Highest alarm of the gauges that have their sound switched on for it.</summary>
+        public AlarmLevel AudibleAlarm()
+        {
+            AlarmLevel level = AlarmLevel.None;
+            foreach (GaugeState s in this.states)
+            {
+                bool audible = s.Alarm == AlarmLevel.Danger && s.Gauge.Sound != SoundMode.Off ||
+                    s.Alarm == AlarmLevel.Warning && s.Gauge.Sound == SoundMode.WarningAndDanger;
+                if (audible && s.Alarm > level)
+                {
+                    level = s.Alarm;
+                }
+            }
+            return level;
+        }
+
+        public void PlaySound(AlarmLevel level)
+        {
+            this.sound.Play(level);
         }
 
         public void ClearValues()
@@ -158,6 +184,8 @@ namespace VisualME7Logger.Dashboard
                 this.menu.Items.Add(new ToolStripSeparator());
             }
             AddItem("Add gauge...", delegate { AddGauge(); });
+            AddItem("Test danger sound", delegate { PlaySound(AlarmLevel.Danger); });
+            AddItem("Test warning sound", delegate { PlaySound(AlarmLevel.Warning); });
             AddItem("Reset min/max", delegate { foreach (GaugeState s in this.states) s.ResetMinMax(); this.Invalidate(); });
             this.menu.Items.Add(new ToolStripSeparator());
             AddItem("Load layout...", delegate { LoadLayoutFile(); });
@@ -379,17 +407,17 @@ namespace VisualME7Logger.Dashboard
             RectangleF bar = new RectangleF(0, 0, this.Width, strip);
             if (this.stale)
             {
-                using (Brush b = new SolidBrush(TrackColor))
+                using (Brush b = new SolidBrush(SystemColors.ControlDark))
                 {
                     g.FillRectangle(b, bar);
                 }
             }
-            DrawFit(g, this.statusText, RectangleF.Inflate(bar, -8, -3), this.stale ? TextColor : MutedColor, StringAlignment.Near);
+            DrawFit(g, this.statusText, RectangleF.Inflate(bar, -8, -3), SystemColors.ControlText, StringAlignment.Near);
 
             if (this.states.Count == 0)
             {
                 DrawFit(g, "Right-click to add a gauge", new RectangleF(this.Width * 0.2f, this.Height * 0.45f, this.Width * 0.6f, this.Height * 0.1f),
-                    MutedColor, StringAlignment.Center);
+                    SystemColors.ControlText, StringAlignment.Center);
                 return;
             }
 
@@ -400,7 +428,7 @@ namespace VisualME7Logger.Dashboard
             for (int i = 0; i < this.states.Count; ++i)
             {
                 RectangleF tile = new RectangleF(area.X + cells[i].X * cw, area.Y + cells[i].Y * ch, cells[i].Width * cw, cells[i].Height * ch);
-                tile.Inflate(-3, -3);
+                tile.Inflate(-2, -2);
                 this.tiles.Add(tile);
                 DrawTile(g, this.states[i], tile);
             }
@@ -411,7 +439,7 @@ namespace VisualME7Logger.Dashboard
             DashboardGauge gauge = s.Gauge;
             AlarmLevel alarm = this.stale ? AlarmLevel.None : s.Alarm;
             bool lamp = gauge.Kind == GaugeKind.Indicator && s.HasValue && !this.stale && s.Value != 0 && alarm == AlarmLevel.None;
-            Color back = alarm == AlarmLevel.Danger ? DangerColor : alarm == AlarmLevel.Warning ? WarnColor : lamp ? TargetColor : TileColor;
+            Color back = alarm == AlarmLevel.Danger ? DangerColor : alarm == AlarmLevel.Warning ? WarnColor : lamp ? LampColor : TileColor;
             bool darkText = alarm == AlarmLevel.Warning || lamp;
             Color text = this.stale || !s.HasValue ? StaleColor : darkText ? Color.Black : TextColor;
             Color muted = this.stale ? StaleColor : darkText ? Color.Black : alarm == AlarmLevel.Danger ? Color.White : MutedColor;
@@ -419,6 +447,10 @@ namespace VisualME7Logger.Dashboard
             {
                 g.FillRectangle(b, tile);
             }
+            ControlPaint.DrawBorder3D(g, Rectangle.Round(tile), Border3DStyle.Sunken);
+
+            Color? graph = this.stale || alarm != AlarmLevel.None || lamp || this.GraphColor == null ? null : this.GraphColor(gauge.Variable);
+            Color caption = graph ?? muted;
 
             float pad = Math.Max(4, Math.Min(tile.Width, tile.Height) * 0.05f);
             RectangleF inner = RectangleF.Inflate(tile, -pad, -pad);
@@ -433,10 +465,10 @@ namespace VisualME7Logger.Dashboard
             float unitWidth = 0;
             if (unit.Length > 0 && unit != "-")
             {
-                unitWidth = Math.Min(inner.Width * 0.35f, g.MeasureString(unit, GetFont(line * 0.8f), PointF.Empty, Typographic).Width + 2);
+                unitWidth = Math.Min(inner.Width * 0.35f, g.MeasureString(unit, GetFont(line * 0.8f, false), PointF.Empty, Typographic).Width + 2);
                 DrawFit(g, unit, new RectangleF(inner.Right - unitWidth, inner.Y, unitWidth, line), muted, StringAlignment.Far);
             }
-            DrawFit(g, gauge.DisplayTitle, new RectangleF(title.X, title.Y, title.Width - unitWidth - 6, line), muted, StringAlignment.Near);
+            DrawFit(g, gauge.DisplayTitle, new RectangleF(title.X, title.Y, title.Width - unitWidth - 6, line), caption, StringAlignment.Near);
 
             RectangleF foot = new RectangleF(inner.X, inner.Bottom - line, inner.Width, line);
             RectangleF body = new RectangleF(inner.X, title.Bottom, inner.Width, foot.Top - title.Bottom);
@@ -451,7 +483,7 @@ namespace VisualME7Logger.Dashboard
             DrawFooter(g, s, foot, muted);
             if (gauge.Kind == GaugeKind.Round)
             {
-                DrawRound(g, s, body, text, alarm);
+                DrawRound(g, s, body, text, alarm, graph);
             }
             else if (gauge.Kind == GaugeKind.Indicator)
             {
@@ -461,7 +493,7 @@ namespace VisualME7Logger.Dashboard
             {
                 float h = body.Height * 0.24f;
                 DrawNumber(g, s, new RectangleF(body.X, body.Y, body.Width, body.Height - h), text);
-                DrawBar(g, s, new RectangleF(body.X, body.Bottom - h * 0.8f, body.Width, h * 0.7f), alarm);
+                DrawBar(g, s, new RectangleF(body.X, body.Bottom - h * 0.8f, body.Width, h * 0.7f), alarm, graph);
             }
             else
             {
@@ -512,9 +544,9 @@ namespace VisualME7Logger.Dashboard
             return Math.Clamp((float)((value - gauge.Min) / (gauge.Max - gauge.Min)), 0f, 1f);
         }
 
-        void DrawBar(Graphics g, GaugeState s, RectangleF r, AlarmLevel alarm)
+        void DrawBar(Graphics g, GaugeState s, RectangleF r, AlarmLevel alarm, Color? graph)
         {
-            Color fill = this.stale ? StaleColor : alarm == AlarmLevel.Warning ? Color.Black : alarm == AlarmLevel.Danger ? Color.White : NeedleColor;
+            Color fill = this.stale ? StaleColor : alarm == AlarmLevel.Warning ? Color.Black : alarm == AlarmLevel.Danger ? Color.White : graph ?? NeedleColor;
             using (Brush track = new SolidBrush(TrackColor))
             using (Brush value = new SolidBrush(fill))
             {
@@ -540,7 +572,7 @@ namespace VisualME7Logger.Dashboard
 
         const float StartAngle = 150, SweepAngle = 240;
 
-        void DrawRound(Graphics g, GaugeState s, RectangleF r, Color text, AlarmLevel alarm)
+        void DrawRound(Graphics g, GaugeState s, RectangleF r, Color text, AlarmLevel alarm, Color? graph)
         {
             // The arc spans 240 degrees: full width, three quarters of the height.
             float d = Math.Min(r.Width, r.Height / 0.77f);
@@ -551,7 +583,7 @@ namespace VisualME7Logger.Dashboard
             {
                 return;
             }
-            Color fill = this.stale ? StaleColor : alarm == AlarmLevel.Warning ? Color.Black : alarm == AlarmLevel.Danger ? Color.White : NeedleColor;
+            Color fill = this.stale ? StaleColor : alarm == AlarmLevel.Warning ? Color.Black : alarm == AlarmLevel.Danger ? Color.White : graph ?? NeedleColor;
             using (Pen track = new Pen(TrackColor, thick))
             using (Pen value = new Pen(fill, thick))
             {
@@ -607,18 +639,18 @@ namespace VisualME7Logger.Dashboard
             }
         }
 
-        Font GetFont(float pixels)
+        Font GetFont(float pixels, bool bold)
         {
             int size = Math.Clamp((int)pixels, 6, 600);
             Font f;
-            if (!this.fonts.TryGetValue(size, out f))
+            if (!this.fonts.TryGetValue((size, bold), out f))
             {
                 if (this.fonts.Count > 200)
                 {
                     ClearFonts();
                 }
-                f = new Font(FontName, size, FontStyle.Bold, GraphicsUnit.Pixel);
-                this.fonts[size] = f;
+                f = new Font(this.Font.FontFamily, size, bold ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Pixel);
+                this.fonts[(size, bold)] = f;
             }
             return f;
         }
@@ -639,7 +671,9 @@ namespace VisualME7Logger.Dashboard
             {
                 return;
             }
-            Font reference = GetFont(100);
+            // Numbers are bold, captions regular.
+            bool bold = sizeBy != null;
+            Font reference = GetFont(100, bold);
             float width = g.MeasureString(text, reference, PointF.Empty, Typographic).Width;
             if (sizeBy != null)
             {
@@ -647,7 +681,7 @@ namespace VisualME7Logger.Dashboard
             }
             // Digits fill about 0.72 em, so the em box may be taller than the rectangle.
             float em = sizeBy != null ? r.Height / 0.80f : r.Height / 1.15f;
-            Font font = GetFont(Math.Min(em, 100f * r.Width / Math.Max(1f, width)));
+            Font font = GetFont(Math.Min(em, 100f * r.Width / Math.Max(1f, width)), bold);
             SizeF size = g.MeasureString(text, font, PointF.Empty, Typographic);
             float x = align == StringAlignment.Near ? r.X : align == StringAlignment.Far ? r.Right - size.Width : r.X + (r.Width - size.Width) / 2;
             using (Brush b = new SolidBrush(color))
@@ -664,6 +698,7 @@ namespace VisualME7Logger.Dashboard
             {
                 ClearFonts();
                 this.menu.Dispose();
+                this.sound.Dispose();
             }
             base.Dispose(disposing);
         }
